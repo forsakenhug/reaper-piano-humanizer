@@ -2,7 +2,7 @@
 
 A Lua ReaScript for giving programmed piano MIDI a more musical attack, release, and sense of phrasing. It shapes timing, velocity, and note lengths together, rather than independently shifting every note.
 
-**[Download Piano Humanizer.lua](https://raw.githubusercontent.com/forsakenhug/reaper-piano-humanizer/main/Piano%20Humanizer.lua)** · **[Samples](demo/)** · **[Português](docs/pt-BR.md)**
+**[Download Piano Humanizer.lua](https://raw.githubusercontent.com/forsakenhug/reaper-piano-humanizer/main/Piano%20Humanizer.lua)** · **[Samples](demo/)** · **[English guide](docs/en-US.md)** · **[Português](docs/pt-BR.md)**
 
 ## Install and run
 

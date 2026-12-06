@@ -43,7 +43,7 @@
 <label class="repair"><input id="repair" type="checkbox" checked><span><strong>Clean up repeated-note overlaps</strong><small>Same pitch, track and channel only. Other legato stays intact.</small></span></label>
 <button class="primary" id="run" disabled>Humanize MIDI <span aria-hidden="true">→</span></button>
 </div>
-<div class="panel comparison"><p class="eyebrow">02 / A–B LISTENING</p><h2>Hear the difference</h2>
+<div class="panel comparison" id="monitor"><div class="panel-head"><div><p class="eyebrow">02 / LISTEN &amp; COMPARE</p><h2>Performance monitor</h2></div><span class="monitor-chip">A / B</span></div>
 <div class="roll-top"><span>PIANO ROLL</span><span>VELOCITY VIEW</span></div><div class="roll-wrap"><canvas id="roll" role="img" aria-label="Piano keyboard with falling notes; brightness represents velocity"></canvas><p class="roll-empty" id="roll-empty">Load a MIDI to see the notes here.</p></div>
 <div class="roll-key"><span><i></i> Original</span><span><i></i> Humanized</span><span><i></i> Overlap</span><label for="zoom">View <select id="zoom"><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option></select></label></div>
 <div class="deck"><div class="transport"><div class="switch" role="group" aria-label="Version to listen to"><button id="before" type="button" aria-pressed="true" disabled>Original</button><button id="after" type="button" aria-pressed="false" disabled>Humanized</button></div><button id="play" type="button" class="play" disabled><span aria-hidden="true">▶</span> Play</button></div>

@@ -1,0 +1,16 @@
+# Como usar o Piano Humanizer
+
+1. Baixe [Piano Humanizer.lua](https://raw.githubusercontent.com/forsakenhug/reaper-piano-humanizer/main/Piano%20Humanizer.lua) e salve em uma pasta fixa. Se quiser usar a do REAPER: **Options → Show REAPER resource path in explorer/finder → Scripts**.
+2. Abra um item MIDI com dois cliques. Em **Actions → Show action list**, troque a seção para **MIDI Editor** e vá em **New action → Load ReaScript**. Escolha o arquivo Lua.
+3. Selecione as notas que quer mexer. Se não selecionar nenhuma, ele trabalha nas notas não silenciadas do take aberto.
+4. Execute a ação **Piano Humanizer.lua**. Comece com **ballad**, intensidade **65**, seed **2026** e pedal **0**. Ouça e use **Ctrl+Z** pra comparar. Antes de testar outro valor, desfaça a primeira aplicação pra não somar os efeitos.
+
+**Perfil:** `ballad` pra um piano cantado, `classical` pra algo mais sutil, `romantic_virtuoso` pra corridas mais dramáticas, `jazz` pra swing.
+
+**Intensidade:** de 0 a 150. Mais alto não é necessariamente melhor.
+
+**Seed:** número inteiro que permite repetir o mesmo resultado com o mesmo MIDI e os mesmos ajustes.
+
+**Pedal (CC64):** deixe em **0** pra preservar o seu sustain. Use **1** só se quiser substituir os dados de sustain nos canais processados e estiver editando o take inteiro, sem notas silenciadas.
+
+Pra ouvir antes e depois, importe [Before.mid](../demo/Before.mid) e [After.mid](../demo/After.mid), coloque o mesmo piano nos dois e use o solo das pistas alternadamente. Os exemplos não precisam de Pianoteq pra abrir, mas precisam de algum instrumento de piano pra tocar.

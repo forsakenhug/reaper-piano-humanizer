@@ -13,4 +13,6 @@
 
 **Pedal (CC64):** deixe em **0** pra preservar o seu sustain. Use **1** só se quiser substituir os dados de sustain nos canais processados e estiver editando o take inteiro, sem notas silenciadas.
 
-Pra ouvir antes e depois, importe [Before.mid](../demo/Before.mid) e [After.mid](../demo/After.mid), coloque o mesmo piano nos dois e use o solo das pistas alternadamente. Os exemplos não precisam de Pianoteq pra abrir, mas precisam de algum instrumento de piano pra tocar.
+**[Ouvir antes](https://raw.githubusercontent.com/forsakenhug/reaper-piano-humanizer/main/demo/Before.mp3) · [Ouvir depois](https://raw.githubusercontent.com/forsakenhug/reaper-piano-humanizer/main/demo/After.mp3)**. Os dois áudios usam o mesmo timbre de piano e têm volume percebido equivalente.
+
+Pra comparar no REAPER, importe [Before.mid](../demo/Before.mid) e [After.mid](../demo/After.mid), coloque o mesmo piano nos dois e use o solo das pistas alternadamente. Os exemplos não precisam de Pianoteq pra abrir, mas precisam de algum instrumento de piano pra tocar.

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Humanize a MIDI performance, compare it by ear, and export it. Your file never leaves your browser.">
+<meta name="theme-color" content="#11131a">
+<meta name="color-scheme" content="dark">
+<link rel="stylesheet" href="./studio.css">
+<link rel="icon" href="./key.svg" type="image/svg+xml">
+<title>Piano Humanizer · Listening Studio</title>
+</head>
+<body>
+<a class="skip" href="#studio">Skip to studio</a>
+<header class="top"><div class="frame mast"><a class="wordmark" href="./"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7" fill="none" stroke="currentColor"/><path d="M8 17h3v-6h3v9h3V8h3v9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Piano Humanizer</a><a class="repo" href="https://github.com/forsakenhug/reaper-piano-humanizer">Source &amp; REAPER script <span aria-hidden="true">→</span></a></div></header>
+<main class="frame" id="studio">
+<section class="hero" aria-labelledby="title">
+<div class="hero-copy"><p class="eyebrow"><span aria-hidden="true">✦</span> THE LISTENING STUDIO</p><h1>Give MIDI<br><em>a pulse.</em></h1><p class="lede">Give a piano roll a little room to breathe. Shape the timing, touch, and note lengths, then listen to the same phrase both ways.</p></div>
+<figure class="hero-art" aria-hidden="true">
+<svg viewBox="0 0 440 220" fill="none">
+<defs><linearGradient id="staff" x1="0" x2="440" y1="0" y2="220" gradientUnits="userSpaceOnUse"><stop stop-color="#41434e" stop-opacity=".15"/><stop offset=".5" stop-color="#aa936e" stop-opacity=".55"/><stop offset="1" stop-color="#716888" stop-opacity=".2"/></linearGradient><linearGradient id="trail" x2="440" y1="155" y2="65" gradientUnits="userSpaceOnUse"><stop stop-color="#a78fad" stop-opacity=".2"/><stop offset=".43" stop-color="#e6b778"/><stop offset=".8" stop-color="#f9d1a0"/><stop offset="1" stop-color="#f9d1a0" stop-opacity=".15"/></linearGradient></defs>
+<path d="M8 31H432M8 68H432M8 105H432M8 142H432M8 179H432M34 18V194M107 18V194M180 18V194M253 18V194M326 18V194M399 18V194" stroke="url(#staff)" stroke-dasharray="3 5"/>
+<path d="M0 167c52-13 83-12 116-27s50-29 89-33 56 17 90 3 50-51 85-57 44 0 60 4" stroke="url(#trail)" stroke-width="1.6"/>
+<g fill="#a78fad" opacity=".6"><rect x="34" y="158" width="40" height="6" rx="3"/><rect x="96" y="143" width="35" height="6" rx="3"/><rect x="158" y="123" width="42" height="6" rx="3"/><rect x="264" y="129" width="37" height="6" rx="3"/><rect x="369" y="83" width="42" height="6" rx="3"/></g>
+<g fill="#f0c78c"><rect x="61" y="153" width="46" height="7" rx="3.5"/><rect x="132" y="128" width="39" height="7" rx="3.5"/><rect x="207" y="104" width="48" height="7" rx="3.5"/><rect x="284" y="108" width="32" height="7" rx="3.5"/><rect x="326" y="78" width="38" height="7" rx="3.5"/><path d="M377 38l2 7 7 2-7 2-2 7-2-7-7-2 7-2z"/></g></svg><figcaption>01 · TIMING &nbsp; / &nbsp; 02 · TOUCH &nbsp; / &nbsp; 03 · ARTICULATION</figcaption></figure>
+</section>
+<section class="workspace" aria-label="MIDI controls">
+<div class="panel setup"><p class="eyebrow">01 / INPUT</p><h2>Choose a performance</h2>
+<label class="drop" id="drop" for="file"><span class="drop-icon" aria-hidden="true">↥</span><strong>Drop a MIDI here</strong><span>or choose a .mid or .midi file</span></label>
+<input type="file" class="sr" id="file" accept=".mid,.midi,audio/midi,audio/x-midi">
+<button class="quiet" type="button" id="demo">No file? Try the piano demo <span aria-hidden="true">→</span></button>
+<p id="file-name" class="filename" aria-live="polite">No MIDI loaded</p>
+<div class="divider"></div><label class="field" for="profile">Phrasing profile</label>
+<select id="profile"><option value="ballad">Ballad</option><option value="classical">Classical</option><option value="romantic_virtuoso">Romantic virtuoso</option><option value="jazz">Jazz</option><option value="blues">Blues</option><option value="bossa_nova">Bossa nova</option><option value="pop">Pop</option><option value="stride">Stride</option><option value="ragtime">Ragtime</option><option value="flamenco">Flamenco</option></select>
+<label class="field set-line" for="intensity">Intensity <output id="amount" for="intensity">80%</output></label>
+<input id="intensity" type="range" min="0" max="150" value="80"><div class="scale"><span>Subtle</span><span>Expressive</span></div>
+<details class="advanced"><summary>Seed</summary><label for="seed" class="sr">Repeatable seed</label><input id="seed" type="number" value="2026" min="-2147483647" max="2147483647" step="1"><p>Same file, settings, and seed give the same result.</p></details>
+<button class="primary" id="run" disabled>Humanize MIDI <span aria-hidden="true">→</span></button>
+</div>
+<div class="panel comparison"><p class="eyebrow">02 / A–B LISTENING</p><h2>Hear the difference</h2>
+<div class="roll-wrap"><canvas id="roll" role="img" aria-label="Piano roll comparison"></canvas><p class="roll-empty" id="roll-empty">Load a MIDI to see the notes here.</p></div>
+<div class="roll-key" aria-hidden="true"><span><i></i> Original</span><span><i></i> Humanized</span></div>
+<div class="transport"><div class="switch" role="group" aria-label="Version to listen to"><button id="before" type="button" aria-pressed="true" disabled>Original</button><button id="after" type="button" aria-pressed="false" disabled>Humanized</button></div><button id="play" type="button" class="play" disabled><span aria-hidden="true">▶</span> Play</button></div>
+<label class="sr" for="seek">Playback position</label><input type="range" id="seek" value="0" min="0" max="1" step="0.01" disabled>
+<div class="times" aria-hidden="true"><span id="elapsed">0:00</span><span id="total">0:00</span></div>
+<div class="stats" id="stats" hidden><div><strong id="st-onsets">—</strong><span>Onsets moved</span></div><div><strong id="st-velocity">—</strong><span>Velocities changed</span></div><div><strong id="st-shift">—</strong><span>Largest shift</span></div></div>
+<p class="status" id="status" role="status">Your MIDI is processed on this device. Nothing is uploaded.</p>
+<button class="export" id="download" disabled>Download humanized MIDI <span aria-hidden="true">↓</span></button>
+<p class="preview-note">Preview uses the same built-in piano tone for both versions. Your exported MIDI can be played with any instrument.</p>
+</div></section>
+</main>
+<footer class="frame foot"><span>Made by <a href="https://github.com/forsakenhug">Gustavo Santos</a></span><span>For piano and pitched MIDI · No upload</span></footer>
+<script type="module" src="./studio.js"></script>
+</body></html>

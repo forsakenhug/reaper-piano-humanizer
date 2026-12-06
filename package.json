@@ -1,0 +1,27 @@
+{
+  "name": "reaper-piano-humanizer",
+  "version": "1.0.0",
+  "description": "Browser listening studio for Piano Humanizer",
+  "scripts": {
+    "test": "node --test site/engine.test.mjs",
+    "build": "node site/build.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/forsakenhug/reaper-piano-humanizer.git"
+  },
+  "author": "",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/forsakenhug/reaper-piano-humanizer/issues"
+  },
+  "homepage": "https://github.com/forsakenhug/reaper-piano-humanizer#readme",
+  "dependencies": {
+    "fengari": "^0.1.5",
+    "midi-file": "^1.2.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "private": true
+}

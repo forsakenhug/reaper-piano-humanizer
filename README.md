@@ -4,6 +4,10 @@ A Lua ReaScript for giving programmed piano MIDI a more musical attack, release,
 
 **[Download Piano Humanizer.lua](https://raw.githubusercontent.com/forsakenhug/reaper-piano-humanizer/main/Piano%20Humanizer.lua)** · **[Samples](demo/)** · **[English guide](docs/en-US.md)** · **[Português](docs/pt-BR.md)**
 
+## Try it in the browser
+
+[Open the Piano Humanizer studio](https://forsakenhug.github.io/reaper-piano-humanizer/). Load a local MIDI, choose a phrasing profile, compare the two versions with the same built-in preview tone, then download the humanized MIDI. Files stay in your browser; nothing is uploaded. The preview is a lightweight synth, not Pianoteq.
+
 ## Install and run
 
 1. Download `Piano Humanizer.lua` and save it somewhere permanent. To use REAPER's scripts folder, open **Options → Show REAPER resource path in explorer/finder**, then put the file in `Scripts`.

@@ -82,3 +82,35 @@ test('existing overlaps retain timing and same-pitch repeats remain readable', (
   assert.equal(read.notes.length, 3);
   assert(read.notes[2].t >= read.notes[1].e);
 });
+
+test('explicit zero-intensity repair only cuts the earlier release in the same track, channel and pitch', () => {
+  const src = asMidi([
+    [tempo(500000, 0), {...end, deltaTime: 400}],
+    [on(60, 0, 0), on(64, 0, 0), on(60, 1, 0), pedal(0, 127, 120), on(60, 0, 0, 90),
+      off(60, 0, 120), off(64, 0, 0), off(60, 1, 0), pedal(0, 0, 120), off(60, 0, 0), end],
+    [on(60, 0, 20), off(60, 0, 300), end],
+  ]);
+  const disabled = humanizeMidi(src, {strength:0, resolveOverlaps:false});
+  assert.deepEqual(disabled.bytes, src);
+  assert.equal(disabled.stats.overlapsBefore, 1);
+  assert.equal(disabled.stats.overlapsAfter, 1);
+  const repaired = humanizeMidi(src, {strength:0, resolveOverlaps:true});
+  assert.deepEqual([repaired.stats.overlapsBefore, repaired.stats.overlapsAfter, repaired.stats.overlapsFixed], [1, 0, 1]);
+  assert.equal(repaired.stats.timingChanged, 0);
+  assert.equal(repaired.stats.velocityChanged, 0);
+  assert.equal(repaired.stats.durationChanged, 1);
+  assert.deepEqual(repaired.repairedNotes, [0]);
+  assert.equal(repaired.notes[0].e, repaired.notes.find(n => n.vel === 90).t);
+  assert.deepEqual(repaired.notes.slice(1), repaired.originalNotes.slice(1));
+  assert.deepEqual(inspectMidi(repaired.bytes).notes, repaired.notes);
+  assert.deepEqual(nonNotes(repaired.bytes), nonNotes(src));
+});
+
+test('simultaneous same-pitch attacks are reported and left intact', () => {
+  const src = asMidi([[on(60, 0, 0), on(60, 0, 0, 95), off(60, 0, 480), off(60, 0, 20), end]], 0);
+  const out = humanizeMidi(src, {strength:0, resolveOverlaps:true});
+  assert.deepEqual(out.bytes, src);
+  assert.deepEqual(out.notes, out.originalNotes);
+  assert.deepEqual([out.stats.overlapsBefore, out.stats.overlapsAfter, out.stats.overlapsFixed], [1, 1, 0]);
+  assert.deepEqual(out.repairedNotes, []);
+});

@@ -1,9 +1,10 @@
+import { createSamplePiano } from './sample-piano.mjs';
 const requests = new Map();
 let worker, sequence=0;
 function callEngine(action, bytes, options) {
   return new Promise((resolve,reject)=>{
     if(!worker){
-      worker=new Worker(new URL('./midi-worker.js', import.meta.url),{type:'module'});
+      worker=new Worker(new URL('./midi-worker.js?v=waterfall1', import.meta.url),{type:'module'});
       worker.onmessage=({data})=>{
         const handler=requests.get(data.id);
         if(!handler)return;
@@ -21,10 +22,10 @@ function callEngine(action, bytes, options) {
 }
 
 const $ = id => document.getElementById(id);
-const refs = Object.fromEntries(['file','drop','demo','file-name','profile','intensity','amount','seed','run','roll','roll-empty','before','after','play','seek','elapsed','total','stats','st-onsets','st-velocity','st-shift','status','download'].map(id=>[id,$(id)]));
+const refs = Object.fromEntries(['file','drop','demo','file-name','profile','intensity','amount','seed','run','roll','roll-empty','before','after','play','seek','elapsed','total','stats','st-onsets','st-velocity','st-shift','st-overlap','repair','zoom','status','download'].map(id=>[id,$(id)]));
 const state={bytes:null,name:'',original:null,result:null,mode:'before',pos:0,token:0,busy:false,playing:false,start:0,ordered:[],nextNote:0,raf:0};
 const voices=new Set();
-let ctx, master;
+let ctx, master, piano, playbackTicket=0;
 
 function message(value, bad=false) {
   refs.status.textContent=value;
@@ -39,13 +40,13 @@ function duration() {
 function refresh() {
   const playable=!!state.original?.notes?.length;
   refs.before.disabled=!playable; refs.after.disabled=!state.result;
-  refs.play.disabled=!playable; refs.seek.disabled=!playable;
+  refs.play.disabled=!playable||state.loadingAudio; refs.seek.disabled=!playable;
   refs.run.disabled=!playable||state.busy; refs.download.disabled=!state.result;
   refs.before.setAttribute('aria-pressed',String(state.mode==='before'));
   refs.after.setAttribute('aria-pressed',String(state.mode==='after'));
   const icon=document.createElement('span');icon.setAttribute('aria-hidden','true');
   icon.textContent=state.playing?'Ⅱ':'▶';
-  refs.play.replaceChildren(icon,document.createTextNode(state.playing?' Pause':' Play'));
+  refs.play.replaceChildren(icon,document.createTextNode(state.loadingAudio?' Loading…':state.playing?' Pause':' Play'));
   refs.seek.max=String(duration()||1);refs.seek.value=String(state.pos);
   refs.elapsed.textContent=time(state.pos);refs.total.textContent=time(duration());
   refs.stats.hidden=!state.result;
@@ -55,65 +56,102 @@ function refresh() {
     refs['st-onsets'].textContent=String(s.timingChanged??'—');
     refs['st-velocity'].textContent=String(s.velocityChanged??'—');
     refs['st-shift'].textContent=Number.isFinite(s.max_shift_ms)?s.max_shift_ms.toFixed(1)+' ms':'—';
+    refs['st-overlap'].textContent=String(s.overlapsFixed??'—');
+    refs['st-overlap'].title=Number.isFinite(s.overlapsBefore)?s.overlapsBefore+' at input, '+s.overlapsAfter+' after processing':'';
+    refs['st-overlap'].setAttribute('aria-label',refs['st-overlap'].title);
   }
   draw();
 }
-function draw() {
-  const canvas=refs.roll;
-  const width=canvas.clientWidth,height=canvas.clientHeight;
+
+const tracks = new WeakMap();
+function visualize(notes){
+  if(tracks.has(notes))return tracks.get(notes);
+  const list=notes.slice().sort((a,b)=>a.t-b.t||a.pitch-b.pitch);
+  const last=new Map(),overlaps=new Set(),prefix=[];
+  let maxEnd=0,min=127,max=0,total=0;
+  for(let i=0;i<list.length;i++){
+    const n=list[i];min=Math.min(min,n.pitch);max=Math.max(max,n.pitch);
+    maxEnd=Math.max(maxEnd,n.e);prefix.push(maxEnd);
+    const id=(n.track??0)+':'+n.chan+':'+n.pitch,prev=last.get(id);
+    if(prev&&prev.e>n.t+.00001){overlaps.add(prev);overlaps.add(n);total++;}
+    last.set(id,n);
+  }
+  const data={list,prefix,overlaps,total,min,max};tracks.set(notes,data);return data;
+}
+function draw(){
+  const canvas=refs.roll,width=canvas.clientWidth,height=canvas.clientHeight;
   if(!width||!height)return;
-  const ratio=Math.min(devicePixelRatio||1,2);
-  if(canvas.width!==Math.round(width*ratio)||canvas.height!==Math.round(height*ratio)){
-    canvas.width=Math.round(width*ratio); canvas.height=Math.round(height*ratio);
+  const dpr=Math.min(devicePixelRatio||1,2);
+  if(canvas.width!==Math.round(width*dpr)||canvas.height!==Math.round(height*dpr)){
+    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);
   }
-  const g=canvas.getContext('2d');g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,width,height);
-  const x0=12,x1=width-12, y0=13,y1=height-13, max=Math.max(.01,duration());
-  g.strokeStyle='#252b3a';g.lineWidth=1;
-  for(let i=0;i<=8;i++){const x=x0+(x1-x0)*i/8;g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke();}
-  for(let i=0;i<=6;i++){const y=y0+(y1-y0)*i/6;g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.stroke();}
-  const n=state.original?.notes||[];
-  let min=62,maxp=62;
-  for(const v of n){if(v.pitch<min)min=v.pitch;if(v.pitch>maxp)maxp=v.pitch;}
-  min-=2;maxp+=2;
-  function layer(notes,color){
-    if(!notes)return;
-    g.fillStyle=color;const step=Math.max(1,Math.ceil(notes.length/2400));
-    for(let i=0;i<notes.length;i+=step){
-      const item=notes[i];const x=x0+(x1-x0)*item.t/max,y=y1-(y1-y0)*(item.pitch-min)/(maxp-min);
-      g.globalAlpha=.25+.63*Math.min(127,item.vel)/127;
-      g.fillRect(x,y,Math.max(2,(x1-x0)*(item.e-item.t)/max),2);
-    }g.globalAlpha=1;
+  const g=canvas.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,width,height);
+  const original=state.original?.notes,chosen=state.mode==='after'?state.result?.notes:original;
+  const data=chosen&&visualize(chosen),base=original&&visualize(original);
+  const strike=height-43, horizon=Number(refs.zoom.value)||3, x0=7, x1=width-7, y0=8;
+  const low=Math.max(0,(base?.min??48)-Math.max(2,Math.floor(25-((base?.max??72)-(base?.min??48)))/2));
+  const black=new Set([1,3,6,8,10]),active=new Map();
+  let lo=Math.floor(low),hi=Math.min(127,Math.max(lo+24,(base?.max??72)+2));
+  if(black.has(lo%12))lo--;
+  if(black.has(hi%12))hi++;
+  let whites=0;
+  for(let midi=lo;midi<=hi;midi++)if(!black.has(midi%12))whites++;
+  const w=(x1-x0)/whites,keys=[];
+  let whiteIndex=0;
+  for(let midi=lo;midi<=hi;midi++){
+    const isBlack=black.has(midi%12);
+    keys[midi]={midi,isBlack,x:isBlack?x0+w*(whiteIndex-.29):x0+w*whiteIndex,width:isBlack?w*.58:w};
+    if(!isBlack)whiteIndex++;
   }
-  layer(n,'#aa95b8');layer(state.result?.notes,'#f1c68c');
-  if(state.pos>0&&n.length){const x=x0+(x1-x0)*state.pos/max;g.strokeStyle='#fff1db';g.beginPath();g.moveTo(x,y0);g.lineTo(x,y1);g.stroke();}
+  g.fillStyle='#10151e';g.fillRect(0,0,width,strike);
+  for(let midi=lo;midi<=hi;midi++){
+    const k=keys[midi];if(k.isBlack)continue;
+    g.fillStyle='#121924';g.fillRect(k.x,0,k.width,strike);
+    g.fillStyle=midi%12===0?'#3c4156':'#202639';g.fillRect(k.x,0,1,strike);
+  }
+  const yAt=t=>strike-(t-state.pos)/horizon*(strike-y0);
+  g.strokeStyle='#2b3447';g.setLineDash([4,4]);
+  const firstGuide=Math.ceil(state.pos*2)/2;
+  for(let t=firstGuide;t<state.pos+horizon;t+=.5){const y=yAt(t);g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.stroke();}
+  g.setLineDash([]);
+  if(data){
+    let left=0,right=data.prefix.length;while(left<right){const mid=(left+right)>>1;if(data.prefix[mid]<=state.pos)left=mid+1;else right=mid;}
+    for(let i=left;i<data.list.length;i++){
+      const n=data.list[i];if(n.t>state.pos+horizon)break;if(n.e<=state.pos||n.pitch<lo||n.pitch>hi)continue;
+      const key=keys[n.pitch],x=key.x;
+      const a=Math.max(y0,yAt(n.e)),b=Math.min(strike,yAt(n.t));
+      const flagged=data.overlaps.has(n), velocity=Math.max(0,Math.min(127,n.vel))/127;
+      if(n.t<=state.pos&&n.e>state.pos)active.set(n.pitch,{flagged,velocity});
+      g.fillStyle=flagged?'#ef91a2':state.mode==='after'?'#f1c68c':'#a9a4ea';g.globalAlpha=.26+.74*velocity;
+      const pad=Math.min(2,key.width*.13);
+      g.beginPath();g.roundRect(x+pad,a,Math.max(2,key.width-pad*2),Math.max(2,b-a),Math.min(3,key.width*.21));g.fill();
+      if(flagged&&w>=5){g.strokeStyle='#ffe8f1';g.lineWidth=.55;g.stroke();}
+    }
+  }
+  g.globalAlpha=1;
+  g.fillStyle='#dfba85';g.fillRect(x0,strike,x1-x0,1);
+  for(const layer of [false,true])for(let midi=lo;midi<=hi;midi++){
+    const k=keys[midi],hit=active.get(midi);
+    if(k.isBlack!==layer)continue;
+    g.fillStyle=hit?(hit.flagged?'#ef91a2':state.mode==='after'?'#f1c68c':'#aaa2ee'):k.isBlack?'#242b3a':'#e7dfd0';
+    const high=k.isBlack?24:37;g.beginPath();g.roundRect(k.x+0.45,strike+2,Math.max(1,k.width-.9),high,[0,0,2,2]);g.fill();
+    if(midi%12===0&&w>8){g.fillStyle=hit?'#211718':'#4d4b56';g.font='8px system-ui';g.textAlign='center';g.fillText('C'+(Math.floor(midi/12)-1),k.x+k.width/2,strike+34);}
+  }
 }
 function disposeVoices(){
   if(!ctx)return;
-  const now=ctx.currentTime;
-  for(const v of voices){try{
-    v.gain.gain.cancelScheduledValues(now);v.gain.gain.setTargetAtTime(0,now,.010);
-    for(const osc of v.oscs)osc.stop(now+.04);
-  }catch{}}
+  for(const h of voices){try{h.stop(ctx.currentTime);}catch{}}
   voices.clear();
 }
 function pause(hold=true) {
+  playbackTicket++;state.loadingAudio=false;
   if(state.playing&&hold)state.pos=Math.max(0,Math.min(duration(),ctx.currentTime-state.start));
-  state.playing=false; cancelAnimationFrame(state.raf);disposeVoices();refresh();
+  state.playing=false;cancelAnimationFrame(state.raf);disposeVoices();refresh();
 }
-function voice(note,when,left) {
-  if(voices.size>=48||note.chan===9||left<=.015)return;
-  const hz=440*2**((note.pitch-69)/12), peak=.12*(note.vel/127)**1.35;
-  const amp=ctx.createGain(), limit=Math.min(left,8), attack=Math.min(.013,limit*.24), tail=.34;
-  amp.gain.setValueAtTime(.0001,when);amp.gain.exponentialRampToValueAtTime(Math.max(.0002,peak),when+attack);
-  amp.gain.setTargetAtTime(Math.max(.0001,peak*.22),when+attack,.20);
-  amp.gain.setTargetAtTime(.0001,when+limit,.085);amp.connect(master);
-  const oscs=[['triangle',1,1],['sine',2.002,.15],['sine',3.997,.04]].map(([type,ratio,level])=>{
-    const o=ctx.createOscillator(), gain=ctx.createGain();o.type=type;o.frequency.value=hz*ratio;gain.gain.value=level;
-    o.connect(gain);gain.connect(amp);o.start(when);o.stop(when+limit+tail);
-    return o;
-  });
-  const v={gain:amp,oscs};voices.add(v);
-  oscs.at(-1).onended=()=>{amp.disconnect();voices.delete(v);};
+function voice(note,when,left,offset){
+  if(note.chan===9||left<=.02||!piano)return;
+  const h=piano.voice(note,when,Math.min(left,14),{offset});
+  if(h){voices.add(h);h.ended.then(()=>voices.delete(h));}
 }
 function tick(){
   if(!state.playing)return;
@@ -121,7 +159,7 @@ function tick(){
   state.pos=Math.max(0,now-state.start);const reach=state.pos+.20;
   while(state.nextNote<state.ordered.length&&state.ordered[state.nextNote].t<=reach){
     const note=state.ordered[state.nextNote++], when=Math.max(now+.006,state.start+note.t);
-    voice(note,when,Math.max(0,state.start+note.e-when));
+    voice(note,when,Math.max(0,state.start+note.e-when),Math.max(0,when-(state.start+note.t)));
   }
   if(state.pos>=duration()+.25){state.pos=0;pause(false);return;}
   refs.seek.value=String(Math.min(duration(),state.pos));refs.elapsed.textContent=time(state.pos);draw();
@@ -129,16 +167,20 @@ function tick(){
 }
 async function start(){
   if(!state.original?.notes?.length)return;
+  const ticket=++playbackTicket;
   try{
     const AC=window.AudioContext||window.webkitAudioContext;
     if(!AC)throw Error('This browser does not support the audio preview.');
-    if(!ctx){ctx=new AC();master=ctx.createDynamicsCompressor();master.threshold.value=-12;master.ratio.value=5;master.connect(ctx.destination);}
-    await ctx.resume();
+    if(!ctx){ctx=new AC();master=ctx.createDynamicsCompressor();master.threshold.value=-12;master.ratio.value=4;master.connect(ctx.destination);piano=createSamplePiano(ctx,master,{baseUrl:new URL('./piano/',import.meta.url)});}
+    state.loadingAudio=true;refresh();
+    await ctx.resume();await piano.ready(state.mode==='after'?state.result.notes:state.original.notes);
+    if(ticket!==playbackTicket)return;
+    state.loadingAudio=false;
     if(state.pos>=duration())state.pos=0;
     state.ordered=[...(state.mode==='after'?state.result.notes:state.original.notes)].sort((a,b)=>a.t-b.t);
     state.nextNote=0;while(state.nextNote<state.ordered.length&&state.ordered[state.nextNote].e<=state.pos)state.nextNote++;
     state.start=ctx.currentTime+.025-state.pos;state.playing=true;refresh();tick();
-  }catch(e){message(e.message||'Audio playback could not start.',true);}
+  }catch(e){if(ticket===playbackTicket){state.loadingAudio=false;refresh();message(e.message||'The sampled piano could not load. Try again.',true);}}
 }
 function choose(which) {
   if(which==='after'&&!state.result)return;
@@ -174,10 +216,12 @@ async function run(){
     if(state.token!==token)return;
     const seed=Number(refs.seed.value);
     if(!refs.seed.value||!Number.isSafeInteger(seed)||Math.abs(seed)>2147483647)throw Error('Use a whole number for the seed.');
-    const result=await callEngine('humanize',state.bytes,{profile:refs.profile.value,strength:Number(refs.intensity.value)/100,seed});
+    const result=await callEngine('humanize',state.bytes,{profile:refs.profile.value,strength:Number(refs.intensity.value)/100,seed,resolveOverlaps:refs.repair.checked});
     if(state.token!==token)return;
     state.result=result;
-    state.mode='after';message('Humanized. Switch between both versions at the same point, or download your MIDI.');
+    state.mode='after';
+    const fixed=result.stats?.overlapsFixed??0, after=result.stats?.overlapsAfter??0;
+    message(fixed?('Humanized. '+fixed+' overlapping joins fixed.'+(after?' '+after+' left unchanged.':'')):'Humanized. Switch versions to compare the same moment.');
   }catch(e){message(e.message||'This MIDI could not be humanized.',true);}
   finally{state.busy=false;refresh();}
 }
@@ -192,5 +236,6 @@ refs.before.addEventListener('click',()=>choose('before'));refs.after.addEventLi
 refs.play.addEventListener('click',()=>state.playing?pause():void start());
 refs.seek.addEventListener('input',()=>{const requested=Number(refs.seek.value);const was=state.playing;pause(false);state.pos=requested;refresh();if(was)void start();});
 refs.download.addEventListener('click',()=>{if(!state.result)return;const url=URL.createObjectURL(new Blob([state.result.bytes],{type:'audio/midi'}));const a=document.createElement('a');a.href=url;a.download=state.name.replace(/\.midi?$/i,'')+'-humanized.mid';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
+refs.zoom.addEventListener('change',draw);
 new ResizeObserver(draw).observe(refs.roll);
 refresh();

@@ -243,7 +243,20 @@ function runLua(luaSource, model, options) {
   }
 }
 
-function exportMidi(model, revised, stats) {
+function countOverlaps(lanes, getTimes) {
+  let count = 0;
+  for (const lane of lanes.values()) {
+    let release = -1;
+    for (const pair of lane) {
+      const { s, e } = getTimes(pair);
+      if (s < release) count += 1;
+      release = Math.max(release, e);
+    }
+  }
+  return count;
+}
+
+function exportMidi(model, revised, stats, resolveOverlaps) {
   const changes = model.pairs.map((p, index) => {
     const n = revised[index], max = model.endTicks[p.track];
     const original = { p, s: p.on.tick, e: p.off.tick, vel: p.vel };
@@ -267,21 +280,42 @@ function exportMidi(model, revised, stats) {
       }
     }
   }
+  if (resolveOverlaps) {
+    for (const lane of model.lanes.values()) {
+      let lastRelease = -1;
+      for (let j = 0; j + 1 < lane.length; j += 1) {
+        const change = mapped.get(lane[j]);
+        const previous = mapped.get(lane[j - 1]);
+        const next = mapped.get(lane[j + 1]);
+        // Leave simultaneous voices intact. Also keep note-offs in FIFO order
+        // when an unresolved stack spans across the proposed cutoff.
+        if (change.s !== previous?.s && change.s < next.s && next.s < change.e && lastRelease < next.s) {
+          change.e = next.s;
+          change.releaseOrder = next.p.on.index - 0.5;
+        }
+        lastRelease = Math.max(lastRelease, change.e);
+      }
+    }
+  }
+  stats.overlapsBefore = countOverlaps(model.lanes, p => ({ s: p.on.tick, e: p.off.tick }));
+  stats.overlapsAfter = countOverlaps(model.lanes, p => mapped.get(p));
   const replacements = model.tracks.map(() => new Map());
-  const notes = changes.map(({ p, s, e, vel }, index) => {
+  const repairedNotes = [];
+  const notes = changes.map(({ p, s, e, vel, releaseOrder }, index) => {
     if (s !== p.on.tick) stats.timingChanged += 1;
     if (e - s !== p.off.tick - p.on.tick) stats.durationChanged += 1;
     if (vel !== p.vel) stats.velocityChanged += 1;
     replacements[p.track].set(p.on.index, { tick: s, velocity: vel });
-    replacements[p.track].set(p.off.index, { tick: e });
+    if (releaseOrder !== undefined) repairedNotes.push(index);
+    replacements[p.track].set(p.off.index, { tick: e, order: releaseOrder });
     return { ...model.notes[index], t: model.map.seconds(s), e: model.map.seconds(e), vel };
   });
   stats.max_shift_ms = notes.reduce((max, n, i) => Math.max(max, Math.abs(n.t - model.notes[i].t) * 1000), 0);
   const tracks = model.tracks.map((track, i) => {
     const timeline = track.map(pos => {
       const edit = replacements[i].get(pos.index);
-      return { ...pos, tick: edit?.tick ?? pos.tick, velocity: edit?.velocity };
-    }).sort((a, b) => a.tick - b.tick || a.index - b.index);
+      return { ...pos, tick: edit?.tick ?? pos.tick, velocity: edit?.velocity, order: edit?.order ?? pos.index };
+    }).sort((a, b) => a.tick - b.tick || a.order - b.order);
     let last = 0;
     return timeline.map(pos => {
       const event = { ...pos.event, deltaTime: pos.tick - last };
@@ -294,25 +328,35 @@ function exportMidi(model, revised, stats) {
     header: { format: model.format, ticksPerBeat: model.ticksPerBeat },
     tracks,
   }, { running: false }));
-  return { bytes, notes };
+  stats.overlapsFixed = repairedNotes.length;
+  return { bytes, notes, repairedNotes };
 }
 
 export function createMidiEngine(luaSource) {
   if (typeof luaSource !== 'string' || !luaSource.trim()) throw new Error('Motor de humanização não encontrado.');
   return {
     inspectMidi,
-    humanizeMidi(value, { profile = 'ballad', strength = 0.65, seed = 2026 } = {}) {
+    humanizeMidi(value, { profile = 'ballad', strength = 0.65, seed = 2026, resolveOverlaps = false } = {}) {
       if (!profiles.includes(profile)) throw new Error('Perfil de humanização não reconhecido.');
       if (!Number.isFinite(strength) || strength < 0 || strength > 1.5) throw new Error('Intensidade inválida.');
       if (!Number.isInteger(seed) || seed < -2147483646 || seed > 2147483646) throw new Error('Seed inválida.');
       const model = parse(value);
-      if (strength === 0) return {
-        bytes: Uint8Array.from(model.bytes), notes: model.notes, originalNotes: model.notes,
-        duration: durationOf(model.notes), stats: blankStats(),
+      const unchanged = () => {
+        const overlaps = countOverlaps(model.lanes, p => ({ s: p.on.tick, e: p.off.tick }));
+        return {
+          bytes: Uint8Array.from(model.bytes), notes: model.notes, originalNotes: model.notes, repairedNotes: [],
+          duration: durationOf(model.notes),
+          stats: { ...blankStats(), overlapsBefore: overlaps, overlapsAfter: overlaps, overlapsFixed: 0 },
+        };
       };
-      const { revised, stats } = runLua(luaSource, model, { profile, strength, seed });
-      const { bytes, notes } = exportMidi(model, revised, stats);
-      return { bytes, notes, originalNotes: model.notes, duration: durationOf(notes), stats };
+      const repair = resolveOverlaps === true;
+      if (strength === 0 && !repair) return unchanged();
+      const { revised, stats } = strength === 0
+        ? { revised: model.notes, stats: blankStats() }
+        : runLua(luaSource, model, { profile, strength, seed });
+      const { bytes, notes, repairedNotes } = exportMidi(model, revised, stats, repair);
+      if (strength === 0 && repairedNotes.length === 0) return unchanged();
+      return { bytes, notes, originalNotes: model.notes, duration: durationOf(notes), stats, repairedNotes };
     },
   };
 }

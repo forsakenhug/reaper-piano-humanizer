@@ -103,14 +103,14 @@ function draw(){
     keys[midi]={midi,isBlack,x:isBlack?x0+w*(whiteIndex-.29):x0+w*whiteIndex,width:isBlack?w*.58:w};
     if(!isBlack)whiteIndex++;
   }
-  g.fillStyle='#10151e';g.fillRect(0,0,width,strike);
+  g.fillStyle='#191b1d';g.fillRect(0,0,width,strike);
   for(let midi=lo;midi<=hi;midi++){
     const k=keys[midi];if(k.isBlack)continue;
-    g.fillStyle='#121924';g.fillRect(k.x,0,k.width,strike);
-    g.fillStyle=midi%12===0?'#3c4156':'#202639';g.fillRect(k.x,0,1,strike);
+    g.fillStyle='#1e2124';g.fillRect(k.x,0,k.width,strike);
+    g.fillStyle=midi%12===0?'#454b52':'#2d3339';g.fillRect(k.x,0,1,strike);
   }
   const yAt=t=>strike-(t-state.pos)/horizon*(strike-y0);
-  g.strokeStyle='#2b3447';g.setLineDash([4,4]);
+  g.strokeStyle='#363c42';g.setLineDash([4,4]);
   const firstGuide=Math.ceil(state.pos*2)/2;
   for(let t=firstGuide;t<state.pos+horizon;t+=.5){const y=yAt(t);g.beginPath();g.moveTo(x0,y);g.lineTo(x1,y);g.stroke();}
   g.setLineDash([]);
@@ -122,18 +122,18 @@ function draw(){
       const a=Math.max(y0,yAt(n.e)),b=Math.min(strike,yAt(n.t));
       const flagged=data.overlaps.has(n), velocity=Math.max(0,Math.min(127,n.vel))/127;
       if(n.t<=state.pos&&n.e>state.pos)active.set(n.pitch,{flagged,velocity});
-      g.fillStyle=flagged?'#ef91a2':state.mode==='after'?'#f1c68c':'#a9a4ea';g.globalAlpha=.26+.74*velocity;
+      g.fillStyle=flagged?'#f6a38e':state.mode==='after'?'#d9f36e':'#9cc5ff';g.globalAlpha=.26+.74*velocity;
       const pad=Math.min(2,key.width*.13);
       g.beginPath();g.roundRect(x+pad,a,Math.max(2,key.width-pad*2),Math.max(2,b-a),Math.min(3,key.width*.21));g.fill();
       if(flagged&&w>=5){g.strokeStyle='#ffe8f1';g.lineWidth=.55;g.stroke();}
     }
   }
   g.globalAlpha=1;
-  g.fillStyle='#dfba85';g.fillRect(x0,strike,x1-x0,1);
+  g.fillStyle='#89928b';g.fillRect(x0,strike,x1-x0,1);
   for(const layer of [false,true])for(let midi=lo;midi<=hi;midi++){
     const k=keys[midi],hit=active.get(midi);
     if(k.isBlack!==layer)continue;
-    g.fillStyle=hit?(hit.flagged?'#ef91a2':state.mode==='after'?'#f1c68c':'#aaa2ee'):k.isBlack?'#242b3a':'#e7dfd0';
+    g.fillStyle=hit?(hit.flagged?'#f6a38e':state.mode==='after'?'#d9f36e':'#9cc5ff'):k.isBlack?'#24272a':'#edebe3';
     const high=k.isBlack?24:37;g.beginPath();g.roundRect(k.x+0.45,strike+2,Math.max(1,k.width-.9),high,[0,0,2,2]);g.fill();
     if(midi%12===0&&w>8){g.fillStyle=hit?'#211718':'#4d4b56';g.font='8px system-ui';g.textAlign='center';g.fillText('C'+(Math.floor(midi/12)-1),k.x+k.width/2,strike+34);}
   }
@@ -229,7 +229,7 @@ refs.file.addEventListener('change',()=>{const f=refs.file.files?.[0];refs.file.
 for(const e of ['dragenter','dragover'])refs.drop.addEventListener(e,event=>{event.preventDefault();refs.drop.classList.add('over');});
 refs.drop.addEventListener('dragleave',()=>refs.drop.classList.remove('over'));
 refs.drop.addEventListener('drop',event=>{event.preventDefault();refs.drop.classList.remove('over');void inputFile(event.dataTransfer?.files?.[0]);});
-refs.demo.addEventListener('click',async()=>{const token=++state.token;try{const res=await fetch(new URL('./sample.mid',import.meta.url));if(!res.ok)throw Error();await loadBytes(new Uint8Array(await res.arrayBuffer()),'Studio piano sketch.mid',true,token);}catch{if(token===state.token)message('The built-in demo could not load. You can still choose a local MIDI.',true);}});
+refs.demo.addEventListener('click',async()=>{const token=++state.token;try{const res=await fetch(new URL('./sample.mid',import.meta.url));if(!res.ok)throw Error();await loadBytes(new Uint8Array(await res.arrayBuffer()),'Piano sketch.mid',true,token);}catch{if(token===state.token)message('The built-in demo could not load. You can still choose a local MIDI.',true);}});
 refs.intensity.addEventListener('input',()=>{refs.amount.value=refs.intensity.value+'%';});
 refs.run.addEventListener('click',()=>void run());
 refs.before.addEventListener('click',()=>choose('before'));refs.after.addEventListener('click',()=>choose('after'));

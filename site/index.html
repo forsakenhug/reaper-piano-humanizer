@@ -6,7 +6,7 @@
   <meta name="description" content="Humanize piano MIDI. Compare timing, dynamics and articulation by ear, then export the result.">
   <meta name="theme-color" content="#efeee8">
   <meta name="color-scheme" content="light">
-  <link rel="stylesheet" href="./studio.css?v=workbench1">
+  <link rel="stylesheet" href="./studio.css?v=abkeys1">
   <link rel="icon" href="./key.svg" type="image/svg+xml">
   <title>Piano Humanizer &middot; MIDI Workbench</title>
 </head>
@@ -30,7 +30,7 @@
         </div>
       </header>
       <div class="workspace">
-        <section class="stage" id="monitor" aria-labelledby="monitor-title">
+        <section class="stage" id="monitor" tabindex="0" aria-labelledby="monitor-title" aria-describedby="ab-shortcut">
           <div class="stage-head">
             <div><h2 id="monitor-title">Piano roll</h2><p>Yamaha C5 &middot; sampled grand</p></div>
             <label class="zoom" for="zoom">Window <select id="zoom"><option value="2">2 s</option><option value="3" selected>3 s</option><option value="5">5 s</option></select></label>
@@ -49,7 +49,7 @@
               </div>
               <div class="switch" role="group" aria-label="Version to listen to"><button id="before" type="button" aria-pressed="true" disabled>Original</button><button id="after" type="button" aria-pressed="false" disabled>Humanized</button></div>
             </div>
-            <div class="roll-key" aria-label="Piano roll legend"><span><i></i> Original</span><span><i></i> Humanized</span><span><i></i> Overlap</span></div>
+            <div class="roll-key" aria-label="Piano roll legend"><span><i></i> Original</span><span><i></i> Humanized</span><span><i></i> Overlap</span><span class="shortcut-hint" id="ab-shortcut"><kbd>A</kbd> Switch versions while the player is focused</span></div>
           </div>
         </section>
 
@@ -74,6 +74,6 @@
     </main>
     <footer class="foot"><span>Made by <a href="https://github.com/forsakenhug">Gustavo Santos</a></span><a href="./piano/LICENSE.txt">Piano sample credits</a></footer>
   </div>
-  <script type="module" src="./studio.js?v=workbench1"></script>
+  <script type="module" src="./studio.js?v=abkeys1"></script>
 </body>
 </html>

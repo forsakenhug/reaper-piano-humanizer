@@ -16,3 +16,7 @@
 **[Ouvir antes](https://raw.githubusercontent.com/forsakenhug/reaper-piano-humanizer/main/demo/Before.mp3) · [Ouvir depois](https://raw.githubusercontent.com/forsakenhug/reaper-piano-humanizer/main/demo/After.mp3)**. Os dois áudios usam o mesmo timbre de piano e têm volume percebido equivalente.
 
 Pra comparar no REAPER, importe [Before.mid](../demo/Before.mid) e [After.mid](../demo/After.mid), coloque o mesmo piano nos dois e use o solo das pistas alternadamente. Os exemplos não precisam de Pianoteq pra abrir, mas precisam de algum instrumento de piano pra tocar.
+
+## Testar no navegador
+
+[Abra o estúdio do Piano Humanizer](https://forsakenhug.github.io/reaper-piano-humanizer/) e carregue um MIDI. Se não tiver um arquivo à mão, use **Load demo**. Com o foco no piano roll, pressione **A** para alternar entre **Original** e **Humanized** sem voltar ao início. Se o foco estiver num controle do player, como o seletor **Window**, use os botões **Original** e **Humanized** para comparar.

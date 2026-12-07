@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "description": "Browser listening studio for Piano Humanizer",
   "scripts": {
-    "test": "node --test site/engine.test.mjs",
+    "test": "node --test site/engine.test.mjs site/ab-playback.test.mjs",
     "build": "node site/build.mjs"
   },
   "repository": {

@@ -236,6 +236,15 @@ refs.before.addEventListener('click',()=>choose('before'));refs.after.addEventLi
 refs.play.addEventListener('click',()=>state.playing?pause():void start());
 refs.seek.addEventListener('input',()=>{const requested=Number(refs.seek.value);const was=state.playing;pause(false);state.pos=requested;refresh();if(was)void start();});
 refs.download.addEventListener('click',()=>{if(!state.result)return;const url=URL.createObjectURL(new Blob([state.result.bytes],{type:'audio/midi'}));const a=document.createElement('a');a.href=url;a.download=state.name.replace(/\.midi?$/i,'')+'-humanized.mid';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);});
+const monitor = $('monitor');
+monitor?.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.repeat || event.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+      event.key.toLowerCase() !== 'a' || !state.result ||
+      event.target?.closest?.('input, textarea, select, [contenteditable]')) return;
+  event.preventDefault();
+  choose(state.mode === 'after' ? 'before' : 'after');
+});
 refs.zoom.addEventListener('change',draw);
 new ResizeObserver(draw).observe(refs.roll);
 refresh();

@@ -36,4 +36,6 @@ If you don't select any notes, the script targets the entire active take, exclud
 
 Import [Before.mid](../demo/Before.mid) and [After.mid](../demo/After.mid) onto separate tracks. Load the same piano instrument on both, then solo one track at a time. Both files contain the same 32 notes; only their performance details differ. The after file uses the starting settings above.
 
+In the browser studio, click or tap **Original** and **Humanized** below the piano roll to compare both takes directly without using the keyboard. Replay the same phrase in both versions and listen for how the softer notes sit beneath the melody.
+
 If you see no changes, confirm you're running the action from the MIDI Editor and that the active take contains unmuted notes. [Cockos' ReaScript guide](https://www.reaper.fm/sdk/reascript/reascript.php#running) shows where to load and run scripts.

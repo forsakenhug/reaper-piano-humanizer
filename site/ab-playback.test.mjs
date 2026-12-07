@@ -509,3 +509,30 @@ test('pressing A while focused on an editable field does not toggle between Orig
     harness.cleanup();
   }
 });
+
+test('pressing A in the player toggles both versions without moving the playhead', async () => {
+  const harness = await setupStudioHarness('ab-shortcut-playhead');
+  const { elements, createdSources } = harness;
+  try {
+    await elements.demo.trigger('click');
+    await flush();
+    assert.equal(elements.after.getAttribute('aria-pressed'), 'true');
+
+    elements.seek.value = '3';
+    await elements.seek.trigger('input');
+    assert.equal(Number(elements.seek.value), 3);
+
+    for (const active of ['before', 'after']) {
+      const inactive = active === 'before' ? 'after' : 'before';
+      const event = createKeydownEvent('a', elements.monitor);
+      await elements.monitor.trigger('keydown', event);
+      assert.equal(event.defaultPrevented, true);
+      assert.equal(elements[active].getAttribute('aria-pressed'), 'true');
+      assert.equal(elements[inactive].getAttribute('aria-pressed'), 'false');
+      assert.equal(Number(elements.seek.value), 3);
+    }
+    assert.equal(createdSources.length, 0, 'A/B while paused must not start playback');
+  } finally {
+    harness.cleanup();
+  }
+});

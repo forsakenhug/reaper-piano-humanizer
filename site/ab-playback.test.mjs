@@ -68,12 +68,23 @@ function createFakeAudioContext() {
   return { ctx, createdSources, createdGains };
 }
 
-function createMockElement(id) {
+function matchesSimpleSelector(el, raw) {
+  const sel = raw.trim().toLowerCase();
+  if (!sel) return false;
+  if (sel.startsWith('[') && sel.endsWith(']')) {
+    return el.hasAttribute(sel.slice(1, -1));
+  }
+  return el.tagName.toLowerCase() === sel;
+}
+
+function createMockElement(id, tagName = 'DIV') {
   const listeners = new Map();
   const attrs = new Map();
   const classes = new Set();
   const el = {
     id,
+    tagName: String(tagName).toUpperCase(),
+    parentElement: null,
     disabled: false,
     hidden: false,
     checked: false,
@@ -98,8 +109,18 @@ function createMockElement(id) {
       remove(name) { classes.delete(name); },
       contains(name) { return classes.has(name); },
     },
-    setAttribute(name, val) { attrs.set(name, String(val)); },
-    getAttribute(name) { return attrs.get(name) ?? null; },
+    setAttribute(name, val) { attrs.set(String(name).toLowerCase(), String(val)); },
+    getAttribute(name) { return attrs.get(String(name).toLowerCase()) ?? null; },
+    hasAttribute(name) { return attrs.has(String(name).toLowerCase()); },
+    closest(selector) {
+      const parts = String(selector).split(',');
+      let cur = this;
+      while (cur) {
+        if (parts.some(part => matchesSimpleSelector(cur, part))) return cur;
+        cur = cur.parentElement || null;
+      }
+      return null;
+    },
     addEventListener(type, fn) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(fn);
@@ -128,6 +149,21 @@ function createMockElement(id) {
     click() {},
   };
   return el;
+}
+
+function createKeydownEvent(key, target) {
+  return {
+    key,
+    target,
+    defaultPrevented: false,
+    repeat: false,
+    isComposing: false,
+    altKey: false,
+    ctrlKey: false,
+    metaKey: false,
+    shiftKey: false,
+    preventDefault() { this.defaultPrevented = true; },
+  };
 }
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 15));
@@ -196,7 +232,7 @@ test('sample piano enforces same-origin directory and warms only needed non-drum
   }
 });
 
-test('studio A/B playback preserves playhead position, swaps note streams, and cancels stale loads', async () => {
+async function setupStudioHarness(testTag) {
   const prevGlobals = {
     document: globalThis.document,
     window: globalThis.window,
@@ -209,16 +245,35 @@ test('studio A/B playback preserves playhead position, swaps note streams, and c
     devicePixelRatio: globalThis.devicePixelRatio,
   };
 
+  const tagById = {
+    monitor: 'SECTION',
+    file: 'INPUT',
+    profile: 'SELECT',
+    intensity: 'INPUT',
+    seed: 'INPUT',
+    seek: 'INPUT',
+    repair: 'INPUT',
+    zoom: 'SELECT',
+    before: 'BUTTON',
+    after: 'BUTTON',
+    play: 'BUTTON',
+    run: 'BUTTON',
+    demo: 'BUTTON',
+    download: 'BUTTON',
+    roll: 'CANVAS',
+  };
   const ids = [
-    'file', 'drop', 'demo', 'file-name', 'profile', 'intensity', 'amount', 'seed', 'run',
+    'monitor', 'file', 'drop', 'demo', 'file-name', 'profile', 'intensity', 'amount', 'seed', 'run',
     'roll', 'roll-empty', 'before', 'after', 'play', 'seek', 'elapsed', 'total', 'stats',
     'st-onsets', 'st-velocity', 'st-shift', 'st-overlap', 'repair', 'zoom', 'status', 'download',
   ];
-  const elements = Object.fromEntries(ids.map(id => [id, createMockElement(id)]));
+  const elements = Object.fromEntries(ids.map(id => [id, createMockElement(id, tagById[id] || 'DIV')]));
   elements.profile.value = 'ballad';
   elements.intensity.value = '80';
   elements.seed.value = '2026';
   elements.zoom.value = '3';
+  elements.zoom.parentElement = elements.monitor;
+  elements.seek.parentElement = elements.monitor;
 
   const originalNotes = [
     { t: 0.0, e: 1.5, pitch: 60, vel: 72, chan: 0, track: 0 },
@@ -230,7 +285,7 @@ test('studio A/B playback preserves playhead position, swaps note streams, and c
   ];
 
   const { ctx, createdSources } = createFakeAudioContext();
-  let sampleFetchDelay = null;
+  let sampleFetchDelay = false;
   let releasePendingFetches = [];
 
   class FakeWorker {
@@ -282,7 +337,7 @@ test('studio A/B playback preserves playhead position, swaps note streams, and c
   globalThis.document = {
     baseURI: import.meta.url,
     getElementById: id => elements[id],
-    createElement: tag => createMockElement(tag),
+    createElement: tag => createMockElement('', tag),
     createTextNode: text => ({ textContent: text }),
   };
   globalThis.window = { AudioContext: function FakeAC() { return ctx; } };
@@ -294,9 +349,30 @@ test('studio A/B playback preserves playhead position, swaps note streams, and c
     return { ok: true, async arrayBuffer() { return new ArrayBuffer(16); } };
   };
 
-  try {
-    await import('./studio.mjs?test=ab-playback');
+  await import(`./studio.mjs?test=${testTag}`);
 
+  return {
+    elements,
+    ctx,
+    createdSources,
+    setSampleFetchDelay(enabled) { sampleFetchDelay = enabled; },
+    flushPendingFetches() {
+      for (const resume of releasePendingFetches) resume();
+      releasePendingFetches = [];
+    },
+    cleanup() {
+      for (const handle of rafTimers.values()) clearTimeout(handle);
+      rafTimers.clear();
+      Object.assign(globalThis, prevGlobals);
+    },
+  };
+}
+
+test('studio A/B playback preserves playhead position, swaps note streams, and cancels stale loads', async () => {
+  const harness = await setupStudioHarness('ab-playback');
+  const { elements, ctx, createdSources } = harness;
+
+  try {
     // Initial state: transport and A/B switches disabled before loading MIDI
     assert.equal(elements.before.disabled, true);
     assert.equal(elements.after.disabled, true);
@@ -358,18 +434,78 @@ test('studio A/B playback preserves playhead position, swaps note streams, and c
     assert.equal(createdSources.length, sourcesAfterPause);
 
     // Rapid cancel while audio is still loading should not start stale playback
-    sampleFetchDelay = true;
+    harness.setSampleFetchDelay(true);
     const startPromise = elements.play.trigger('click');
     await elements.before.trigger('click'); // invalidates playbackTicket while loading
-    for (const resume of releasePendingFetches) resume();
-    releasePendingFetches = [];
-    sampleFetchDelay = false;
+    harness.flushPendingFetches();
+    harness.setSampleFetchDelay(false);
     await startPromise;
     await flush();
     assert.equal(elements.before.getAttribute('aria-pressed'), 'true');
   } finally {
-    for (const handle of rafTimers.values()) clearTimeout(handle);
-    rafTimers.clear();
-    Object.assign(globalThis, prevGlobals);
+    harness.cleanup();
+  }
+});
+
+test('pressing A while focused on an editable field does not toggle between Original and Humanized', async () => {
+  const harness = await setupStudioHarness('ab-shortcut-editable');
+  const { elements, createdSources } = harness;
+
+  try {
+    await elements.demo.trigger('click');
+    await flush();
+    assert.equal(elements.after.getAttribute('aria-pressed'), 'true');
+    assert.equal(elements.before.getAttribute('aria-pressed'), 'false');
+
+    const textInput = createMockElement('custom-input', 'INPUT');
+    textInput.parentElement = elements.monitor;
+
+    const textarea = createMockElement('notes-area', 'TEXTAREA');
+    textarea.parentElement = elements.monitor;
+
+    const editableBox = createMockElement('editable-box', 'DIV');
+    editableBox.setAttribute('contenteditable', 'true');
+    editableBox.parentElement = elements.monitor;
+
+    const editableChild = createMockElement('editable-child', 'SPAN');
+    editableChild.parentElement = editableBox;
+
+    const editableTargets = [
+      ['range input (#seek)', elements.seek],
+      ['text input', textInput],
+      ['select (#zoom)', elements.zoom],
+      ['textarea', textarea],
+      ['contenteditable container', editableBox],
+      ['child inside contenteditable', editableChild],
+    ];
+
+    for (const [label, target] of editableTargets) {
+      for (const key of ['a', 'A']) {
+        const event = createKeydownEvent(key, target);
+        await elements.monitor.trigger('keydown', event);
+        assert.equal(event.defaultPrevented, false, `pressing ${key} in ${label} must not be prevented`);
+        assert.equal(elements.after.getAttribute('aria-pressed'), 'true', `pressing ${key} in ${label} must keep Humanized active`);
+        assert.equal(elements.before.getAttribute('aria-pressed'), 'false', `pressing ${key} in ${label} must not switch to Original`);
+      }
+    }
+
+    // Also verify when starting on Original: editable targets must not toggle to Humanized
+    await elements.before.trigger('click');
+    assert.equal(elements.before.getAttribute('aria-pressed'), 'true');
+    assert.equal(elements.after.getAttribute('aria-pressed'), 'false');
+
+    for (const [label, target] of editableTargets) {
+      for (const key of ['a', 'A']) {
+        const event = createKeydownEvent(key, target);
+        await elements.monitor.trigger('keydown', event);
+        assert.equal(event.defaultPrevented, false, `pressing ${key} in ${label} must not be prevented`);
+        assert.equal(elements.before.getAttribute('aria-pressed'), 'true', `pressing ${key} in ${label} must keep Original active`);
+        assert.equal(elements.after.getAttribute('aria-pressed'), 'false', `pressing ${key} in ${label} must not switch to Humanized`);
+      }
+    }
+
+    assert.equal(createdSources.length, 0);
+  } finally {
+    harness.cleanup();
   }
 });
